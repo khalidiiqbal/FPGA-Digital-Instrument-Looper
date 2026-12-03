@@ -19,7 +19,11 @@ module tb_drum_loop_integration;
     drum_pattern_memory patterns (
         .clk(clk),.reset(reset),.run(run),.record_enable(rec),
         .clear_pulse(clear),.step_index(step_index),.step_tick(step_tick),
-        .live_triggers(live_triggers),.kick_pattern(kick_pattern),
+        .live_triggers(live_triggers),
+        .edit_enable(1'b0),.edit_toggle(1'b0),
+        .edit_track(2'd0),.edit_step(4'd0),
+        .preset_load(1'b0),.preset_index(2'd0),
+        .kick_pattern(kick_pattern),
         .snare_pattern(snare_pattern),.hihat_pattern(hihat_pattern),
         .playback_triggers(playback_triggers)
     );
