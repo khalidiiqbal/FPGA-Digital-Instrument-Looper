@@ -57,12 +57,30 @@ module digital_instrument_ms2_top (
         .command_was_sent(), .error_communication_timed_out()
     );
 
+    // F1 switches between live notes and precise step editing.
+    // F2/F3/F4 mute playback tracks; F5 cycles presets while editing.
+    wire edit_mode;
+    wire [3:0] edit_step;
+    wire [1:0] edit_track;
+    wire edit_toggle;
+    wire [2:0] mute_mask;
+    wire preset_load;
+    wire [1:0] preset_index;
+    ps2_looper_controls editor (
+        .clk(CLOCK_50), .reset(reset),
+        .scan_code(scan_code), .scan_valid(scan_valid),
+        .edit_mode(edit_mode), .edit_step(edit_step),
+        .edit_track(edit_track), .edit_toggle(edit_toggle),
+        .mute_mask(mute_mask), .preset_load(preset_load),
+        .preset_index(preset_index)
+    );
+
     wire [11:0] held_notes;
     wire note_valid;
     wire [3:0] note_index;
     ps2_note_decoder note_decoder (
-        .clk(CLOCK_50), .reset(reset),
-        .scan_code(scan_code), .scan_valid(scan_valid),
+        .clk(CLOCK_50), .reset(reset | edit_mode),
+        .scan_code(scan_code), .scan_valid(scan_valid && !edit_mode),
         .held_notes(held_notes), .note_valid(note_valid),
         .note_index(note_index)
     );
@@ -94,6 +112,9 @@ module digital_instrument_ms2_top (
         .clear_pulse(clear_pulse),
         .step_index(step_index), .step_tick(step_tick),
         .live_triggers(live_triggers),
+        .edit_enable(edit_mode), .edit_toggle(edit_toggle),
+        .edit_track(edit_track), .edit_step(edit_step),
+        .preset_load(preset_load), .preset_index(preset_index),
         .kick_pattern(kick_pattern),
         .snare_pattern(snare_pattern),
         .hihat_pattern(hihat_pattern),
@@ -104,7 +125,7 @@ module digital_instrument_ms2_top (
         .clk(CLOCK_50), .reset(reset),
         .sample_tick(audio_out_allowed),
         .buttons_n(KEY[3:1]),
-        .playback_triggers(playback_triggers),
+        .playback_triggers(playback_triggers & ~mute_mask),
         .synth_sample(synth_sample),
         .mixed_sample(mixed_sample),
         .live_triggers(live_triggers),
@@ -144,8 +165,12 @@ module digital_instrument_ms2_top (
         .hihat_pattern(hihat_pattern),
         .step_index(step_index),
         .running(run),
-        .recording(record_enable && run),
+        .recording(record_enable && run && !edit_mode),
         .tempo_sel(tempo_sel),
+        .edit_mode(edit_mode), .edit_step(edit_step),
+        .edit_track(edit_track), .mute_mask(mute_mask),
+        .note_valid(note_valid), .note_index(note_index),
+        .note_octave(switches_sync[1:0]),
         .x(px), .y(py), .colour(pixel_colour), .plot(pixel_plot)
     );
 
