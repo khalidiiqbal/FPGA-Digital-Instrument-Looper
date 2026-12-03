@@ -1,0 +1,51 @@
+name: Verilog module tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  simulate:
+    name: Run Icarus Verilog testbenches
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verilog simulator
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq iverilog
+      - name: Compile and run RTL tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .sim-build
+          sources=(
+            rtl/audio/synth_dds.v
+            rtl/input/ps2_note_decoder.v
+            rtl/input/ps2_looper_controls.v
+            rtl/sequencer/drum_step_clock.v
+            rtl/sequencer/drum_pattern_memory.v
+            rtl/audio/drums/kick_drum.v
+            rtl/audio/drums/snare_drum.v
+            rtl/audio/drums/hi_hat_drum.v
+            rtl/audio/drum_audio_engine.v
+            rtl/audio/drum_audio_engine_looper.v
+            rtl/video/piano_note_display.v
+            rtl/video/vga_looper_display.v
+          )
+          for tb in \
+              tb_ps2_looper_controls \
+              tb_drum_pattern_memory \
+              tb_drum_step_clock \
+              tb_vga_looper_display \
+              tb_drum_audio_engine_looper \
+              tb_drum_loop_integration \
+              tb_ps2_note_decoder \
+              tb_synth_dds \
+              tb_vga_note_display \
+              tb_drums_parallel; do
+            echo "=== ${tb} ==="
+            iverilog -g2012 -s "${tb}" -o ".sim-build/${tb}.out" "${sources[@]}" "sim/${tb}.sv"
+            vvp ".sim-build/${tb}.out"
+          done
