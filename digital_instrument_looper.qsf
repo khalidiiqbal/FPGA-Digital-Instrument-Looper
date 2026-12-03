@@ -19,6 +19,7 @@ set_global_assignment -name VERILOG_FILE rtl/audio/drums/kick_drum.v
 set_global_assignment -name VERILOG_FILE rtl/audio/drums/snare_drum.v
 set_global_assignment -name VERILOG_FILE rtl/audio/drums/hi_hat_drum.v
 set_global_assignment -name VERILOG_FILE rtl/input/ps2_note_decoder.v
+set_global_assignment -name VERILOG_FILE rtl/input/ps2_looper_controls.v
 set_global_assignment -name VERILOG_FILE rtl/sequencer/drum_step_clock.v
 set_global_assignment -name VERILOG_FILE rtl/sequencer/drum_pattern_memory.v
 set_global_assignment -name VERILOG_FILE rtl/video/piano_note_display.v
