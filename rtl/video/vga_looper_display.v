@@ -144,6 +144,32 @@ module vga_looper_display (
         end
     endfunction
 
+    // Exact BPM text lookup: avoids division/modulo in the pixel datapath.
+    function [23:0] bpm_ascii;
+        input [3:0] sel;
+        begin
+            case (sel)
+                0: bpm_ascii = {"0","6","0"};
+                1: bpm_ascii = {"0","6","8"};
+                2: bpm_ascii = {"0","7","6"};
+                3: bpm_ascii = {"0","8","4"};
+                4: bpm_ascii = {"0","9","2"};
+                5: bpm_ascii = {"1","0","0"};
+                6: bpm_ascii = {"1","0","8"};
+                7: bpm_ascii = {"1","1","6"};
+                8: bpm_ascii = {"1","2","4"};
+                9: bpm_ascii = {"1","3","2"};
+                10: bpm_ascii = {"1","4","0"};
+                11: bpm_ascii = {"1","4","8"};
+                12: bpm_ascii = {"1","5","6"};
+                13: bpm_ascii = {"1","6","4"};
+                14: bpm_ascii = {"1","7","2"};
+                15: bpm_ascii = {"1","8","0"};
+                default: bpm_ascii = {"1","2","0"};
+            endcase
+        end
+    endfunction
+
     function [7:0] digit;
         input [3:0] value;
         begin
@@ -264,7 +290,7 @@ module vga_looper_display (
     endfunction
 
     integer i;
-    integer bpm;
+    reg [23:0] bpm_text;
     integer zone, char_pos, glyph_x, glyph_y;
     integer row_top, row_type, cell_x;
     integer white_idx, white_x;
@@ -284,7 +310,7 @@ module vga_looper_display (
     always @(*) begin
         // Default assignments in every combinational path prevent latches.
         colour = 3'b000;
-        bpm = 60 + (frame_tempo * 8);
+        bpm_text = bpm_ascii(frame_tempo);
         zone = -1; char_pos = 0; glyph_x = 0; glyph_y = 0;
         text_active = 0; active_char = " "; text_colour = 3'b111;
         glyph_bits = 0; icon_bits = 0;
@@ -557,9 +583,9 @@ module vga_looper_display (
                 end
             end
             3: case (char_pos)
-                0: active_char=digit(bpm / 100);
-                1: active_char=digit((bpm / 10) % 10);
-                2: active_char=digit(bpm % 10);
+                0: active_char=bpm_text[23:16];
+                1: active_char=bpm_text[15:8];
+                2: active_char=bpm_text[7:0];
                 default:active_char=" ";
             endcase
             5: begin
