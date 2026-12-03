@@ -4,7 +4,7 @@ module tb_drum_step_clock;
     always #5 clk = ~clk;
     reg reset = 1;
     reg run = 0;
-    reg [3:0] tempo_sel = 0;
+    reg [3:0] tempo_sel = 15; // Change to 0 after reset so always @(*) recalculates.
     wire [3:0] step_index;
     wire step_tick;
 
@@ -18,6 +18,7 @@ module tb_drum_step_clock;
     initial begin
         repeat(3) @(negedge clk);
         reset=0;
+        tempo_sel=0;
         repeat(3) @(negedge clk);
         if (step_tick || step_index !== 4'd0)
             $fatal(1,"Stopped sequencer not idle");
