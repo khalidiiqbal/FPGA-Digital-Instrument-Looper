@@ -1,58 +1,100 @@
-# Build and simulation instructions
+# Build, programming and operating guide
 
-## Hardware and project
+## Board and project
 
 - **Board:** Terasic DE1-SoC
-- **FPGA:** Intel / Altera Cyclone V SoC **5CSEMA5F31C6**
-- **Clock:** 50 MHz (`CLOCK_50`)
-- **Project:** `digital_instrument_looper.qpf`
-- **Current top-level entity:** `digital_instrument_ms2_top`
-- **Toolchain:** Quartus Prime (project originated with Lite 18.1), ModelSim
+- **FPGA:** Intel/Altera Cyclone V SoC, **5CSEMA5F31C6**
+- **Clock:** CLOCK_50 at 50 MHz
+- **Quartus project:** `digital_instrument_looper.qpf`
+- **Top-level entity:** `digital_instrument_ms2_top`
+- **VGA framebuffer:** 160×120, 3-bit RGB, University of Toronto `vga_adapter`
+- **Tools:** Quartus Prime Lite (original project used 18.1), ModelSim or Icarus Verilog
 
-## External University of Toronto peripheral IP
+## Required external hardware libraries
 
-This repository publishes custom instrument RTL but **does not include** the original University of Toronto hardware-interface libraries. The design uses:
+The repository **intentionally excludes University of Toronto-provided board interfaces**:
 
-- `PS2_Controller` with its `Altera_UP_PS2_*` helper modules;
-- `Audio_Controller`, `Audio_Clock`, and `Altera_UP_Audio_*` helpers;
-- `avconf` and `I2C_Controller`;
-- `vga_adapter`, `vga_controller`, `vga_pll` and `vga_address_translator`.
+- PS/2: `PS2_Controller` plus `Altera_UP_PS2_Data_In` and `Altera_UP_PS2_Command_Out`;
+- Audio: `Audio_Controller`, `Audio_Clock` and the `Altera_UP_Audio_*` / `Altera_UP_SYNC_FIFO` submodules;
+- Codec configuration: `avconf`, `I2C_Controller`;
+- VGA: `vga_adapter`, `vga_controller`, `vga_pll`, `vga_address_translator`.
 
-Obtain authorized copies from your existing DE1-SoC or compatible teaching-library installation. Place them under `course_ip/` in the folders referenced by `digital_instrument_looper.qsf`, or update the paths in that file to your local library locations. Do not replace this project's custom `rtl/` source files with the peripheral libraries.
+Place authorized copies under `course_ip/` as referenced by `digital_instrument_looper.qsf`, or edit the corresponding paths in the QSF. Do not redistribute the original teaching-library files without permission.
 
-## Compile and program
+## Quartus compilation and board test
 
 1. Open `digital_instrument_looper.qpf` in Quartus.
-2. Confirm **Top-level entity = digital_instrument_ms2_top** and **device = 5CSEMA5F31C6**.
-3. Check the imported `constraints/de1_soc_pins.qsf` and `constraints/clock_50.sdc` assignments.
-4. Compile and review errors, timing and ignored-node/pin warnings.
-5. Program the newly compiled `output_files/digital_instrument_looper.sof`.
-6. Connect a PS/2 keyboard, VGA monitor, and board audio output.
+2. Verify top-level **`digital_instrument_ms2_top`** and device **`5CSEMA5F31C6`**.
+3. Ensure `rtl/input/ps2_looper_controls.v` appears in the Project Navigator and the QSF.
+4. Check `constraints/de1_soc_pins.qsf` and `constraints/clock_50.sdc`. The port-level pin map is for the DE1-SoC.
+5. Run **Processing → Start Compilation**. Review Fitter, timing, clock and ignored-assignment warnings before programming.
+6. In **Tools → Programmer**, load the latest `output_files/digital_instrument_looper.sof`, program at 100%, then press/release KEY0.
+7. Connect the PS/2 keyboard, VGA monitor and speaker/headphones to the board.
 
-The original local Milestone 2 project was tested on the DE1-SoC. The newly organized repository layout **has not been independently compiled or programmed after restructuring**; please verify the repository build locally.
+The Milestone 2 board functionality was previously demonstrated. The final revision with text/graphics and step editing **has not yet been verified through a new Quartus compile or physical board test**.
 
 ## Controls
 
-| Control | Function |
+### Existing FPGA switches/buttons
+
+| Input | Use |
 | --- | --- |
-| KEY0 | Reset and erase saved patterns |
-| KEY1, KEY2, KEY3 | Kick, snare, hi-hat (also record while SW4 is up and SW3 is running) |
-| SW0–SW1 | Octave |
-| SW2 | Synth waveform |
-| SW3 | Start/stop sequence |
-| SW4 | Enable live recording |
-| SW5 | Clear all patterns on switch rising edge |
-| SW6–SW9 | Tempo: 60–180 BPM |
+| KEY0 | Reset all state and erase drum patterns |
+| KEY1 | Kick sound |
+| KEY2 | Snare sound |
+| KEY3 | Hi-hat sound |
+| SW0, SW1 | Synth octave, 00=C3, 01=C4, 10=C5, 11=C6 |
+| SW2 | Square (0) / triangle (1) |
+| SW3 | Run (1) / Stop (0) |
+| SW4 | Enable timing-based live recording, with SW3=1 and EDIT off |
+| SW5 | Clear entire drum sequence on UP transition |
+| SW6–SW9 | Tempo: 60 + 8×switch_value BPM, up to 180 |
 
-The VGA screen shows three colored sequencer rows and a moving yellow playhead, with live keyboard-note indicators at the bottom.
+### PS/2 shortcuts
 
-## Simulation
+| Input | Function |
+| --- | --- |
+| **F1** | Enter/exit EDIT mode |
+| **Left/Right arrows** | Move edit cursor one step, wrapping 1↔16 |
+| **Up/Down arrows** | Move editor among kick/snare/hi-hat tracks |
+| **Space** | Toggle highlighted cell ON/OFF while editing |
+| **F5** | Load next pattern: ROCK → DANCE → EMPTY (EDIT mode only) |
+| **F2** | Mute/unmute kick playback |
+| **F3** | Mute/unmute snare playback |
+| **F4** | Mute/unmute hi-hat playback |
 
-From the repository root, run the custom RTL simulations with ModelSim:
+Extended PS/2 scan codes (`E0`) are handled for arrows; release (`F0`) and held-key repeats are filtered so Space does not accidentally toggle a cell repeatedly.
+
+### Programming a beat without timing presses
+
+1. Keep **SW3 DOWN** to stop the sequencer (optional; you can also edit while it runs).
+2. Press **F1** to enter EDIT mode. The VGA state changes to **EDIT**.
+3. Use **↑↓** to choose KICK, SNARE or HAT; use **←→** to choose steps 1–16.
+4. Press **Space** to add or remove the highlighted drum hit.
+5. Set SW3 UP to start looping. The **yellow** frame indicates the playhead while the **white** frame shows your edit cell.
+6. Press **F1** again to return to LIVE mode and play synth notes over the repeated beat.
+7. Use **F2/F3/F4** to selectively mute sequenced drum tracks. Press again to unmute.
+8. Press **F5 in EDIT mode** to cycle preloaded patterns. **Loading replaces the current beat**, so keep any important pattern before using F5.
+
+### VGA reading guide
+
+The display includes the text **LOOPER**, transport state **STOP/PLAY/EDIT**, three-digit **BPM**, **REC ON/OFF**, **M:KSH** mute indicators, **NOTE** pitch label, three pixel-art drum rows with 16 steps, and a white/black piano keyboard.
+
+- Red K / S / H in `M:KSH`: sequenced playback muted for that drum; green: unmuted.
+- Colored beat cell: stored note; blue cell: no note (or muted track).
+- Yellow cell outline: playback step.
+- White cell outline: current edit selection.
+- Green piano key: currently held synth note; the header prints its pitch with accidental and octave.
+
+## Verilog testbenches
+
+From the repo root, with **ModelSim/Questa**:
 
 ```tcl
 do sim/run_all.do
 do sim/run_milestone2.do
 ```
 
-Both scripts depend on the Verilog testbench files in `sim/`; the Milestone 2 script tests step timing, recording and playback, integrated drum triggers and VGA pixel output. These unit simulations do not require the third-party board-support IP.
+The second script includes the final `tb_ps2_looper_controls`, updated pattern-memory behavior, and final VGA pixel renderer. GitHub Actions also attempts these using Icarus Verilog on each push.
+
+These tests exercise core custom RTL only; they do **not** replace a full Quartus timing closure check or physical FPGA verification.

@@ -1,119 +1,124 @@
 # FPGA Digital Instrument Looper
 
-**Real-time synthesizer and programmable drum machine built in Verilog**
+**FPGA synthesizer · 16-step drum machine · VGA performance interface**
 
-**Target hardware:** Terasic DE1-SoC · Intel Cyclone V SoC **5CSEMA5F31C6** · 50 MHz
+**Hardware:** Terasic DE1-SoC · Intel/Altera Cyclone V SoC **5CSEMA5F31C6** · 50 MHz · Verilog HDL
 
-A fully FPGA-based digital music instrument featuring a 12-note keyboard synthesizer, three synthesized drum voices, a **16-step rhythm sequencer**, real-time recording of drum hits, synchronized playback, audio mixing, and VGA visual feedback. Audio is synthesized in hardware rather than played from prerecorded clips.
+A real-time musical instrument built entirely with FPGA logic: a keyboard-driven DDS synth, custom kick/snare/hi-hat sounds, 16-step drum looping, live pattern recording, **direct step editing**, presets, per-track muting, and a compact pixel-art VGA interface.
 
-> **Progress: Milestone 2 demonstrated on hardware.** The working prototype can record and repeat drum patterns while the PS/2 keyboard plays live synthesizer notes. The **final-project usability improvements** listed below are planned and not yet implemented.
+> **Hardware verification:** The Milestone 2 synth + drum recording/looping prototype was demonstrated working on the DE1-SoC. The **final VGA and step-editor update** has been committed but must still be compiled in Quartus and tested on the board; do not treat the upgraded design as hardware-verified yet.
 
-## Features and progress
+## Features
 
 | Feature | Status |
 | --- | --- |
-| 12-note DDS synthesizer, square/triangle waveforms and octave selection | Working |
-| PS/2 keyboard input and VGA piano-note indicators | Working |
-| Kick, snare and hi-hat sound synthesis | Working |
-| Live audio mixing of the synth and three drum voices | Working |
-| 16-step sequencer with adjustable **60–180 BPM** tempo | **Milestone 2 — working** |
-| Record three 16-step drum patterns (48 bits) | **Milestone 2 — working** |
-| Automatic loop playback with live synth performance | **Milestone 2 — working** |
-| VGA drum grid, current playhead and basic run/record indicators | **Milestone 2 — working** |
-| Direct step editing using PS/2 keyboard and an editing cursor | **Planned for final** |
-| More legible VGA interface with text labels and BPM readout | **Planned for final** |
-| Preset beats and independent drum mute controls | **Planned for final** |
+| 12-note PS/2 keyboard synthesizer (square/triangle DDS and octave selection) | Board-tested in MS2 |
+| Live kick, snare and hi-hat synthesis and audio mixing | Board-tested in MS2 |
+| 16-step drum sequencer, 60–180 BPM, event recording and automatic looping | Board-tested in MS2 |
+| Direct 3×16 beat editor (F1, arrow keys, Space) | **Implemented in final RTL; awaiting board validation** |
+| Three presets: EMPTY, ROCK, DANCE (F5) | **Implemented in final RTL; awaiting board validation** |
+| Independent drum playback muting (F2, F3, F4) | **Implemented in final RTL; awaiting board validation** |
+| VGA text: EDIT / PLAY / STOP, REC ON/OFF, BPM, NOTE name | **Implemented in final RTL; awaiting board validation** |
+| 12×12 pixel-art drum icons and full piano keyboard (7 white + 5 black) | **Implemented in final RTL; awaiting board validation** |
 
-### Demo controls (Milestone 2)
+## Keyboard and board controls
 
-| FPGA input | Action |
+### Board switches
+
+| Control | Action |
 | --- | --- |
-| **KEY0** | Reset and erase patterns |
-| **KEY1 / KEY2 / KEY3** | Live kick / snare / hi-hat; record to current step if recording enabled |
-| **SW0–SW1** | Synthesizer octave selection |
-| **SW2** | Select square or triangle waveform |
-| **SW3** | Start/stop drum-loop playback |
-| **SW4** | Enable/disable **live** drum recording |
-| **SW5** | Clear patterns on rising edge (toggle up, then down) |
-| **SW6–SW9** | Tempo selector: 60 to 180 BPM in 8 BPM increments |
+| **KEY0** | Reset and erase current drum pattern |
+| **KEY1 / KEY2 / KEY3** | Live kick / snare / hi-hat |
+| **SW0–SW1** | Synth octave (C3–B3, C4–B4, C5–B5, C6–B6) |
+| **SW2** | Square / triangle synth waveform |
+| **SW3** | Start / stop the 16-step drum loop |
+| **SW4** | Enable timing-based live drum recording (when not editing) |
+| **SW5** | Clear patterns on rising edge (UP then DOWN) |
+| **SW6–SW9** | Tempo in 8 BPM increments from 60 to 180 |
 
-Recording is **timing-based and additive**: a button press stores a hit at the current step; it does not erase previously recorded hits. The loop is stored in FPGA registers, so resetting or powering off clears it.
+### PS/2 keyboard — new final controls
 
-## Hardware architecture
+| Key | Action |
+| --- | --- |
+| **F1** | Toggle **EDIT / LIVE** mode |
+| **← / →** | Move edit cursor to previous/next of 16 steps (wraps) |
+| **↑ / ↓** | Select kick, snare or hi-hat row (wraps) |
+| **Space** | Toggle the highlighted beat **on/off** in EDIT mode |
+| **F5** | While editing, cycle **ROCK → DANCE → EMPTY**; replaces current pattern |
+| **F2** | Mute/unmute kick **playback** |
+| **F3** | Mute/unmute snare **playback** |
+| **F4** | Mute/unmute hi-hat **playback** |
+
+The original piano-note keyboard works in LIVE mode. In EDIT mode, the PS/2 notes are temporarily silent so the keyboard can be used for precise pattern programming. Physical KEY1–KEY3 still play the drum sounds live. Muting suppresses **sequenced** hits without erasing the stored notes or suppressing live drum button presses.
+
+## VGA display (160×120)
+
+The final screen is rendered entirely in Verilog using a **5×7 bitmap font**, three 12×12 drum icons, and layered piano keys. No external graphics ROM is needed.
+
+- **LOOPER** header and **EDIT / PLAY / STOP** state.
+- **BPM 060–180** in numerals, matching SW6–SW9.
+- **REC ON/OFF** status; recording applies to timed live hits, not edit-mode cell toggling.
+- **M:KSH** shows the three playback tracks: green = unmuted, red = muted.
+- **NOTE C#4**-style live synthesizer note readout; dashes when no key is held.
+- Three labeled rows: **KICK / SNARE / HAT**, each with its own 12×12 pixel-art instrument.
+- Sixteen color-coded cells per row. **Yellow** shows the playback position; **white** outlines the editor cursor.
+- A piano-style keyboard with seven white keys and five overlaid black keys, illuminated green when pressed.
+
+## System layout
 
 ```mermaid
 flowchart LR
-  K["PS/2 Keyboard"] --> D["Note Decoder"]
-  D --> SYN["DDS Synthesizer"]
-  D --> VG["VGA Piano Indicators"]
-  BTN["KEY Drum Buttons"] --> LIVE["Live Triggers"]
-  SW["SW Run / Record / Tempo"] --> CLK["16-step Clock"]
-  CLK --> MEM["3 × 16-bit Drum Patterns"]
-  LIVE --> MEM
-  MEM --> TRIG["Playback Triggers"]
-  LIVE --> MIXTRIG["Combined Drum Triggers"]
-  TRIG --> MIXTRIG
-  MIXTRIG --> DRUM["Kick / Snare / Hi-hat"]
-  SYN --> MIX["PCM Audio Mixer"]
-  DRUM --> MIX
-  MIX --> CODEC["Audio Controller / Codec"]
-  MEM --> VG
-  CLK --> VG
-  VG --> DISP["VGA Monitor"]
+    K["PS/2 scan codes"] --> E["Keyboard editor / mute controls"]
+    K --> N["Live note decoder"]
+    N --> SYN["DDS synthesizer"]
+    E --> MEM["3 x 16-bit pattern memory"]
+    SW["Run / Record / Tempo switches"] --> CLOCK["16-step clock"]
+    CLOCK --> MEM
+    BUTTONS["Drum buttons"] --> MEM
+    MEM --> GATE["Playback mute mask"]
+    GATE --> DRUM["Kick / Snare / Hi-hat"]
+    BUTTONS --> DRUM
+    SYN --> MIX["Digital PCM mixer"]
+    DRUM --> MIX
+    MIX --> AUDIO["Audio codec / speakers"]
+    MEM --> VGA["Text + pixel-art VGA renderer"]
+    CLOCK --> VGA
+    N --> VGA
+    E --> VGA
 ```
 
-## Code layout
+## Repository contents
 
 ```text
 rtl/
-  top/
-    digital_instrument_ms2_top.v   Milestone 2 hardware top
-    digital_instrument_top.v       Earlier live-instrument top
-    synth_only_top.v               Synth-only reference
-  audio/
-    synth_dds.v                    Direct digital synthesis
-    drum_audio_engine_looper.v     Live + sequenced drum mixer
-    drum_audio_engine.v            Earlier live-drum mixer
-    drums/                          Kick / snare / hi-hat generators
-  input/ps2_note_decoder.v        PS/2 note mapping
+  top/digital_instrument_ms2_top.v    FPGA integrated top
+  input/
+    ps2_note_decoder.v               Note mapping
+    ps2_looper_controls.v            Edit arrows, Space, F1–F5
   sequencer/
-    drum_step_clock.v              Sixteenth-note step clock
-    drum_pattern_memory.v          Three stored 16-bit patterns
-  video/
-    vga_looper_display.v           Drum grid, playhead and piano
-    piano_note_display.v           Earlier piano visualization
-sim/                               ModelSim testbenches
-constraints/                       Board pin map and 50 MHz timing
-docs/                              Build guide, progress and final scope
-digital_instrument_looper.qpf/.qsf Quartus project
+    drum_step_clock.v                Sixteenth-note counter
+    drum_pattern_memory.v            Recording, editing, presets
+  audio/
+    synth_dds.v                       Musical tone generator
+    drum_audio_engine_looper.v        Live/loop triggers and mixer
+    drums/                            Kick, snare, hi-hat generators
+  video/vga_looper_display.v         Bitmap font, graphics, piano
+sim/                                 ModelSim / Icarus testbenches
+constraints/                         Board pins and clock constraint
+docs/BUILD.md                        Build and keyboard instructions
+docs/FINAL_SCOPE.md                  Feature-scope and validation plan
+.github/workflows/verilog-tests.yml  Automated Verilog simulation
+digital_instrument_looper.qpf/.qsf   Quartus project
 ```
 
-## Final-project focus
+The original Milestone 1 modules are retained as references.
 
-Our next iteration will prioritize **making drum patterns easy to program**, not recording melodies:
+## Build and verification
 
-1. **Interactive step editor:** Navigate steps and drum rows; toggle beats without having to time a button press.
-2. **Clearer VGA interface:** Clearly differentiated edit cursor and moving playhead, drum labels, run/record state and tempo.
-3. **Quick-load presets:** Common 4/4 patterns available immediately for demos.
-4. **Individual drum muting and editing:** Hear/compare tracks, fix a single beat without clearing the entire pattern.
+Follow [docs/BUILD.md](docs/BUILD.md) for configuration, external IP dependencies, the `digital_instrument_ms2_top` entity, simulation commands and programming.
 
-See [Final-project scope](docs/FINAL_SCOPE.md) for the implementation plan. **Melody loop recording is intentionally out of scope.**
+The custom RTL is covered by unit testbenches, including controls, pattern editing, presets, drum playback and VGA pixels. **Quartus compilation and FPGA hardware testing remain required for the final revision.**
 
-## Building and verifying
+### External University of Toronto IP
 
-See [build instructions](docs/BUILD.md). The Milestone 2 top module is `digital_instrument_ms2_top` and the target is **5CSEMA5F31C6**.
-
-The prototype has been tested on a DE1-SoC. Source filenames and Quartus paths were reorganized for publication; the **repository's reorganized build has not yet been recompiled**, so it should be verified locally before relying on it as a drop-in hardware build.
-
-## External IP acknowledgement
-
-The design relies on **University of Toronto-provided** support modules:
-
-| Module | Role |
-| --- | --- |
-| `PS2_Controller` | PS/2 keyboard scan-code transport |
-| `Audio_Controller` | Send synthesized PCM samples to the audio interface |
-| `avconf` | Configure the audio/video codec over I²C |
-| `vga_adapter` | VGA framebuffer, timing and output |
-
-These are external hardware-interface modules, distinct from the custom instrument logic. Their source is **not redistributed** in this repository; obtain compatible versions separately, as explained in the build guide.
+The hardware design uses **University of Toronto-provided** `PS2_Controller`, `Audio_Controller`, `avconf` and `vga_adapter` interfaces and their helper modules. These are not part of the original instrument logic and **their source is not redistributed** in this repository; obtain compatible authorized copies separately and follow the build guide.

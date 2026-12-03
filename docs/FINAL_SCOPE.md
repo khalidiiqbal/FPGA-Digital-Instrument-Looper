@@ -1,69 +1,38 @@
-# Final-project scope — usability-focused drum looper
+# Final-project scope and implementation
 
-## Motivation
+## Goal
 
-Milestone 2 successfully demonstrated a sixteen-step drum loop with recording from physical drum buttons. The main limitation is **programming accuracy**: storing a hit requires pressing KEY1–KEY3 while the playback counter is on the intended step. The 160×120 VGA display also communicates only basic status using colors and thin step markers.
+Build an approachable 16-step hardware drum looper on the DE1-SoC with live synthesizer performance. After Milestone 2, timed button recording was accurate electronically but difficult for a player to program, and the VGA grid lacked labels and state information.
 
-The final-project goal is to improve the existing instrument, rather than add melody recording.
+## Final RTL implementation
 
-## Prioritized work
+| Scope item | Code status | Hardware verification |
+| --- | --- | --- |
+| Direct 16×3 step editing using arrows + Space | **Implemented** | Pending |
+| F1 EDIT/LIVE keyboard mode switch | **Implemented** | Pending |
+| Make/break filtering for edit keys, including E0 arrows | **Implemented** | Pending |
+| Readable VGA state, numeric BPM, note label, REC indicator | **Implemented** | Pending |
+| Pixel-art kick/snare/hat and 16-step display | **Implemented** | Pending |
+| Piano-looking display with black/white keys | **Implemented** | Pending |
+| Separate playhead and editor cursor outlines | **Implemented** | Pending |
+| ROCK, DANCE and EMPTY presets via F5 | **Implemented** | Pending |
+| Playback mute for individual drum tracks via F2–F4 | **Implemented** | Pending |
 
-### Priority 1 — Interactive step editor
+These additions preserve the established 50 MHz tempo counter, three voice generators, live synth and University of Toronto peripheral interfaces. Direct editing changes event-memory bits rather than audio recordings.
 
-- Add a distinct **EDIT** mode and preserve **LIVE PLAY** mode.
-- Navigate the sixteen steps and three drum rows using PS/2 arrow keys.
-- Use Space to **toggle** the selected beat on/off; live recording remains optionally available.
-- Keep the selected edit cursor visibly distinct from the moving sequencer playhead.
-- Implement edit inputs as **single events** (handle key make/break and repeat carefully), so holding a key does not unintentionally toggle repeatedly.
-- PS/2 extended scan codes (E0) currently ignored by the note decoder must be decoded separately. Gate musical-note input appropriately while editing.
-- Reconsider SW4 assignment; it currently enables live recording. The final design must avoid conflicting control mappings.
+## Validation needed before final demonstration
 
-**Success criterion:** Construct and revise a standard 16-step beat at a stopped or running sequencer position without time-critical button presses.
+- [ ] Run `do sim/run_milestone2.do` and review PASS lines.
+- [ ] Run Quartus full compilation and resolve warnings for **5CSEMA5F31C6**.
+- [ ] Program the board and confirm VGA text, three drum icons and piano overlay render.
+- [ ] Confirm F1, arrows and Space can create and delete an exact step without timing.
+- [ ] Confirm F5 loads three presets and warns demo operator it replaces existing pattern.
+- [ ] Confirm F2–F4 mute sequenced drums but do not delete the stored beat.
+- [ ] Confirm the numeric BPM tracks switches and PLAY/STOP/EDIT/REC states are correct.
+- [ ] Confirm live synth notes still work after exiting EDIT mode.
 
-### Priority 2 — Clearer 160×120 VGA UI
+## Out of scope
 
-- Three labeled drum lanes: KICK, SNARE, HAT.
-- Sixteen columns grouped visually in sets of four, with stored hits easy to distinguish.
-- Separate highlights for **playhead** (moving playback position) and **selection cursor** (editing position).
-- Show **EDIT/LIVE**, **RUN/STOP**, and recording state using text or symbols, not just colors.
-- Show tempo in numerals, ideally using a small bitmap-font ROM.
-- Retain a compact piano-note visualization if screen space permits.
-- Respect the VGA adapter's existing 160×120, 3-bit-color constraints and framebuffer write protocol.
+No melody event recording or loop playback, audio sampling, persistent save across power cycles, MIDI, or USB.
 
-**Success criterion:** A new person can identify the stored beat and playback position without consulting the control manual.
-
-### Priority 3 — Fast demonstration presets
-
-- Provide at least **Empty**, **Basic Rock/Pop**, and **Dance** 16-step patterns.
-- Load a preset into the same 3×16-bit pattern storage used by manual editing.
-- Clearly communicate that selecting a preset replaces the current stored pattern.
-
-**Success criterion:** Load a recognizable rhythm in one control action.
-
-### Priority 4 — Drum-track muting and correction
-
-- Mute or unmute kick, snare and hi-hat **during playback**, without deleting their pattern bits.
-- Allow deletion of a single hit by toggling the selected edit cell.
-- Preserve live synth performance over the drum beat.
-- Consider simple button debouncing if testing reveals repeated events.
-
-**Success criterion:** Switch between full and isolated drum tracks and remove one mistaken hit without clearing the whole loop.
-
-## Preserve from Milestone 2
-
-The existing DDS synthesizer, drum sound generators, audio controller, 16-step tempo clock, current pattern memory and working peripheral connections should remain stable. New code is primarily needed in **input mode decoding**, **pattern edit interface**, **VGA presentation**, and **preset/mute control**.
-
-## Explicitly out of scope
-
-- Recording/repeating keyboard melodies.
-- Digital sampling or exporting recorded audio.
-- Permanent storage across power cycles.
-- MIDI, networking or USB integration.
-
-## Validation targets
-
-- ModelSim: cursor movement, editing/toggle behavior, record/play mode switching, preset loading and muting.
-- Quartus: full compile and timing review on the Cyclone V device **5CSEMA5F31C6**.
-- DE1-SoC: interactive demo demonstrating creation, correction, playback and muting of a drum beat.
-
-**Status:** This document describes planned final-project features. It does not claim they are implemented in the current RTL.
+**Status:** Final-project code is committed; Quartus and physical board validation for this revision are still pending.
