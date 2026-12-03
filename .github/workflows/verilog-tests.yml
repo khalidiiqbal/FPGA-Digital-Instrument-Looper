@@ -34,6 +34,7 @@ jobs:
             rtl/video/piano_note_display.v
             rtl/video/vga_looper_display.v
           )
+          failed=0
           for tb in \
               tb_ps2_looper_controls \
               tb_drum_pattern_memory \
@@ -46,6 +47,12 @@ jobs:
               tb_vga_note_display \
               tb_drums_parallel; do
             echo "=== ${tb} ==="
-            iverilog -g2012 -s "${tb}" -o ".sim-build/${tb}.out" "${sources[@]}" "sim/${tb}.sv"
-            vvp ".sim-build/${tb}.out"
+            if ! iverilog -g2012 -s "${tb}" -o ".sim-build/${tb}.out" "${sources[@]}" "sim/${tb}.sv"; then
+              failed=1
+              continue
+            fi
+            if ! vvp ".sim-build/${tb}.out"; then
+              failed=1
+            fi
           done
+          exit "${failed}"
