@@ -447,7 +447,7 @@ module vga_looper_display (
 
         // Text character selection.
         case (zone)
-            4'd0: begin
+            0: begin
                 case (char_pos)
                     0: active_char = "L";
                     1: active_char = "O";
@@ -458,7 +458,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd2: begin
+            2: begin
                 case (char_pos)
                     0: active_char = "B";
                     1: active_char = "P";
@@ -466,7 +466,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd4: begin
+            4: begin
                 case (char_pos)
                     0: active_char = "R";
                     1: active_char = "E";
@@ -474,14 +474,14 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd6: begin
+            6: begin
                 case (char_pos)
                     0: active_char = "M";
                     1: active_char = ":";
                     default: active_char = " ";
                 endcase
             end
-            4'd7: begin
+            7: begin
                 case (char_pos)
                     0: active_char = "K";
                     1: active_char = "S";
@@ -489,7 +489,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd8: begin
+            8: begin
                 case (char_pos)
                     0: active_char = "N";
                     1: active_char = "O";
@@ -498,7 +498,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd10: begin
+            10: begin
                 case (char_pos)
                     0: active_char = "K";
                     1: active_char = "I";
@@ -507,7 +507,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd11: begin
+            11: begin
                 case (char_pos)
                     0: active_char = "S";
                     1: active_char = "N";
@@ -517,7 +517,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd12: begin
+            12: begin
                 case (char_pos)
                     0: active_char = "H";
                     1: active_char = "A";
@@ -525,7 +525,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd13: begin
+            13: begin
                 case (char_pos)
                     0: active_char = "P";
                     1: active_char = "I";
@@ -535,7 +535,7 @@ module vga_looper_display (
                     default: active_char = " ";
                 endcase
             end
-            4'd1: begin
+            1: begin
                 if (frame_edit) begin
                     case (char_pos)
                         0:active_char="E"; 1:active_char="D";
@@ -556,13 +556,13 @@ module vga_looper_display (
                     endcase
                 end
             end
-            4'd3: case (char_pos)
+            3: case (char_pos)
                 0: active_char=digit(bpm / 100);
                 1: active_char=digit((bpm / 10) % 10);
                 2: active_char=digit(bpm % 10);
                 default:active_char=" ";
             endcase
-            4'd5: begin
+            5: begin
                 if (frame_recording) begin
                     case (char_pos)
                         0:active_char="O"; 1:active_char="N";
@@ -575,7 +575,7 @@ module vga_looper_display (
                     endcase
                 end
             end
-            4'd9: begin
+            9: begin
                 if (!frame_note_valid) begin
                     active_char="-";
                 end else case (char_pos)
@@ -585,11 +585,11 @@ module vga_looper_display (
                     default:active_char=" ";
                 endcase
             end
-            4'd14: active_char=(char_pos==0) ? "0" : "1";
-            4'd15: active_char=(char_pos==0) ? "0" : "5";
-            4'd16: active_char=(char_pos==0) ? "0" : "9";
-            4'd17: active_char=(char_pos==0) ? "1" : "3";
-            4'd18: active_char=white_letter(char_pos[2:0]);
+            14: active_char=(char_pos==0) ? "0" : "1";
+            15: active_char=(char_pos==0) ? "0" : "5";
+            16: active_char=(char_pos==0) ? "0" : "9";
+            17: active_char=(char_pos==0) ? "1" : "3";
+            18: active_char=white_letter(char_pos[2:0]);
             default: begin end
         endcase
 
