@@ -32,7 +32,7 @@ module tb_drum_step_clock;
         end
         @(negedge clk);
         if (!step_tick || step_index !== 4'd1)
-            $fatal(1,"60 BPM step interval incorrect");
+            $fatal(1,"60 BPM interval mismatch: period=%0d counter=%0d step=%0d tick=%b",dut.cycles_per_step,dut.counter,step_index,step_tick);
 
         run=0;
         @(negedge clk);
@@ -51,7 +51,7 @@ module tb_drum_step_clock;
         end
         @(negedge clk);
         if (!step_tick || step_index !== 4'd1)
-            $fatal(1,"180 BPM interval incorrect");
+            $fatal(1,"180 BPM interval mismatch: period=%0d counter=%0d step=%0d tick=%b",dut.cycles_per_step,dut.counter,step_index,step_tick);
 
         for (i=0;i<15*20;i=i+1) @(negedge clk);
         if (step_index !== 4'd0)
