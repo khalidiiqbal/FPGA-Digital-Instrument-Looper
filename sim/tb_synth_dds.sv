@@ -5,7 +5,7 @@ module tb_synth_dds;
     reg reset = 1;
     reg sample_tick = 0;
     reg note_valid = 0;
-    reg [3:0] note_index = 0;
+    reg [3:0] note_index = 4'hF; // Drive an explicit note change after reset.
     reg [1:0] octave = 1;
     reg waveform_triangle = 0;
     wire signed [31:0] audio_sample;
