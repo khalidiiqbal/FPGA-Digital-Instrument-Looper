@@ -1,57 +1,64 @@
-// 160x120 VGA frame-buffer writer for the external vga_adapter.
-// Header: left green=RUN/red=STOP; middle red=REC/blue=PLAY;
-//         right magenta bar represents tempo.
-// Drum rows: kick (red), snare (magenta), hi-hat (cyan).
-// Recorded steps show track colors; the moving playhead is yellow.
-// Bottom 12 bars: live PS/2 synth keyboard, green when held.
-module vga_looper_display(
-    input  wire        clk,
-    input  wire        reset,
-    input  wire [11:0] held_notes,
-    input  wire [15:0] kick_pattern,
-    input  wire [15:0] snare_pattern,
-    input  wire [15:0] hihat_pattern,
-    input  wire [3:0]  step_index,
-    input  wire        running,
-    input  wire        recording,
-    input  wire [3:0]  tempo_sel,
-    output wire [7:0]  x,
-    output wire [6:0]  y,
-    output reg  [2:0]  colour,
-    output wire        plot
+// Final-project 160x120 VGA pixel writer for the external U of T vga_adapter.
+// The entire screen is written using registered, frame-consistent state.
+// All text is an on-chip 5x7 bitmap font; no external ROM or VGA asset is needed.
+// Header: LOOPER, EDIT/PLAY/STOP, BPM 060..180, REC ON/OFF, M:KSH, NOTE.
+// Drum grid: 16-step tracks, pixel-art instruments, moving playhead, edit cursor.
+// Bottom: seven full-width white piano keys and five overlaid black keys.
+module vga_looper_display (
+    input wire clk,
+    input wire reset,
+    input wire [11:0] held_notes,
+    input wire [15:0] kick_pattern,
+    input wire [15:0] snare_pattern,
+    input wire [15:0] hihat_pattern,
+    input wire [3:0] step_index,
+    input wire running,
+    input wire recording,
+    input wire [3:0] tempo_sel,
+    input wire edit_mode,
+    input wire [3:0] edit_step,
+    input wire [1:0] edit_track,
+    input wire [2:0] mute_mask,
+    input wire note_valid,
+    input wire [3:0] note_index,
+    input wire [1:0] note_octave,
+    output wire [7:0] x,
+    output wire [6:0] y,
+    output reg [2:0] colour,
+    output wire plot
 );
     reg drawing;
     reg [7:0] draw_x;
     reg [6:0] draw_y;
     reg [11:0] frame_keys;
     reg [15:0] frame_kick, frame_snare, frame_hihat;
-    reg [3:0] frame_step, frame_tempo;
-    reg frame_running, frame_recording;
+    reg [3:0] frame_step, frame_tempo, frame_edit_step, frame_note;
+    reg [1:0] frame_edit_track, frame_octave;
+    reg [2:0] frame_mute;
+    reg frame_running, frame_recording, frame_edit, frame_note_valid;
 
     assign x = draw_x;
     assign y = draw_y;
     assign plot = drawing;
 
-    // Freeze visual state over a complete pixel-write sweep, so a sequencer
-    // step change halfway through the sweep cannot produce a mixed frame.
+    // One frame-buffer sweep takes 19,200 clock cycles (~0.384ms @ 50MHz).
+    // Copy new input state only BETWEEN sweeps to prevent mixed frames.
     always @(posedge clk or posedge reset) begin
         if (reset) begin
             drawing <= 1'b1;
-            draw_x <= 8'd0;
-            draw_y <= 7'd0;
-            frame_keys <= 12'b0;
-            frame_kick <= 16'b0;
-            frame_snare <= 16'b0;
-            frame_hihat <= 16'b0;
-            frame_step <= 4'd0;
-            frame_tempo <= 4'd0;
-            frame_running <= 1'b0;
-            frame_recording <= 1'b0;
+            draw_x <= 0; draw_y <= 0;
+            frame_keys <= 0;
+            frame_kick <= 0; frame_snare <= 0; frame_hihat <= 0;
+            frame_step <= 0; frame_tempo <= 0;
+            frame_edit_step <= 0; frame_edit_track <= 0;
+            frame_note <= 0; frame_octave <= 0; frame_mute <= 0;
+            frame_running <= 0; frame_recording <= 0;
+            frame_edit <= 0; frame_note_valid <= 0;
         end else if (drawing) begin
             if (draw_x == 8'd159) begin
-                draw_x <= 8'd0;
+                draw_x <= 0;
                 if (draw_y == 7'd119)
-                    drawing <= 1'b0;
+                    drawing <= 0;
                 else
                     draw_y <= draw_y + 7'd1;
             end else begin
@@ -62,120 +69,534 @@ module vga_looper_display(
                      frame_snare != snare_pattern ||
                      frame_hihat != hihat_pattern ||
                      frame_step != step_index ||
+                     frame_tempo != tempo_sel ||
+                     frame_edit_step != edit_step ||
+                     frame_edit_track != edit_track ||
+                     frame_mute != mute_mask ||
+                     frame_note != note_index ||
+                     frame_octave != note_octave ||
+                     frame_note_valid != note_valid ||
                      frame_running != running ||
                      frame_recording != recording ||
-                     frame_tempo != tempo_sel) begin
+                     frame_edit != edit_mode) begin
             frame_keys <= held_notes;
-            frame_kick <= kick_pattern;
-            frame_snare <= snare_pattern;
+            frame_kick <= kick_pattern; frame_snare <= snare_pattern;
             frame_hihat <= hihat_pattern;
-            frame_step <= step_index;
-            frame_tempo <= tempo_sel;
-            frame_running <= running;
-            frame_recording <= recording;
-            draw_x <= 8'd0;
-            draw_y <= 7'd0;
-            drawing <= 1'b1;
+            frame_step <= step_index; frame_tempo <= tempo_sel;
+            frame_edit_step <= edit_step; frame_edit_track <= edit_track;
+            frame_note <= note_index; frame_octave <= note_octave;
+            frame_mute <= mute_mask; frame_note_valid <= note_valid;
+            frame_running <= running; frame_recording <= recording;
+            frame_edit <= edit_mode;
+            draw_x <= 0; draw_y <= 0; drawing <= 1;
         end
     end
 
-    function is_sharp;
-        input integer n;
+    // Font: 35 bits per glyph, seven rows of five bits, MSB at top left.
+    function [4:0] font_row;
+        input [7:0] ch;
+        input [2:0] row;
+        reg [34:0] bits;
         begin
-            is_sharp = (n == 1 || n == 3 || n == 6 || n == 8 || n == 10);
+            case (ch)
+                "0": bits = 35'b01110_10001_10011_10101_11001_10001_01110;
+                "1": bits = 35'b00100_01100_00100_00100_00100_00100_01110;
+                "2": bits = 35'b01110_10001_00001_00010_00100_01000_11111;
+                "3": bits = 35'b11110_00001_00001_01110_00001_00001_11110;
+                "4": bits = 35'b00010_00110_01010_10010_11111_00010_00010;
+                "5": bits = 35'b11111_10000_10000_11110_00001_00001_11110;
+                "6": bits = 35'b01110_10000_10000_11110_10001_10001_01110;
+                "7": bits = 35'b11111_00001_00010_00100_01000_01000_01000;
+                "8": bits = 35'b01110_10001_10001_01110_10001_10001_01110;
+                "9": bits = 35'b01110_10001_10001_01111_00001_00001_01110;
+                "A": bits = 35'b01110_10001_10001_11111_10001_10001_10001;
+                "B": bits = 35'b11110_10001_10001_11110_10001_10001_11110;
+                "C": bits = 35'b01111_10000_10000_10000_10000_10000_01111;
+                "D": bits = 35'b11110_10001_10001_10001_10001_10001_11110;
+                "E": bits = 35'b11111_10000_10000_11110_10000_10000_11111;
+                "F": bits = 35'b11111_10000_10000_11110_10000_10000_10000;
+                "G": bits = 35'b01111_10000_10000_10111_10001_10001_01110;
+                "H": bits = 35'b10001_10001_10001_11111_10001_10001_10001;
+                "I": bits = 35'b11111_00100_00100_00100_00100_00100_11111;
+                "J": bits = 35'b00111_00010_00010_00010_10010_10010_01100;
+                "K": bits = 35'b10001_10010_10100_11000_10100_10010_10001;
+                "L": bits = 35'b10000_10000_10000_10000_10000_10000_11111;
+                "M": bits = 35'b10001_11011_10101_10101_10001_10001_10001;
+                "N": bits = 35'b10001_11001_11001_10101_10011_10011_10001;
+                "O": bits = 35'b01110_10001_10001_10001_10001_10001_01110;
+                "P": bits = 35'b11110_10001_10001_11110_10000_10000_10000;
+                "Q": bits = 35'b01110_10001_10001_10001_10101_10010_01101;
+                "R": bits = 35'b11110_10001_10001_11110_10100_10010_10001;
+                "S": bits = 35'b01111_10000_10000_01110_00001_00001_11110;
+                "T": bits = 35'b11111_00100_00100_00100_00100_00100_00100;
+                "U": bits = 35'b10001_10001_10001_10001_10001_10001_01110;
+                "V": bits = 35'b10001_10001_10001_10001_10001_01010_00100;
+                "W": bits = 35'b10001_10001_10001_10101_10101_11011_10001;
+                "X": bits = 35'b10001_10001_01010_00100_01010_10001_10001;
+                "Y": bits = 35'b10001_10001_01010_00100_00100_00100_00100;
+                "Z": bits = 35'b11111_00001_00010_00100_01000_10000_11111;
+                ":": bits = 35'b00000_00100_00100_00000_00100_00100_00000;
+                "#": bits = 35'b01010_01010_11111_01010_11111_01010_01010;
+                "-": bits = 35'b00000_00000_00000_11111_00000_00000_00000;
+                default: bits = 35'b0;
+            endcase
+            font_row = bits >> ((6 - row) * 5);
         end
     endfunction
 
-    integer col;
-    reg [3:0] selected_step;
-    reg inside_step;
-    reg inside_key;
-    reg [3:0] selected_key;
-    reg [15:0] selected_pattern;
-    reg [2:0] track_colour;
-    reg [6:0] row_top, row_bottom;
-    reg in_row;
+    function [7:0] digit;
+        input [3:0] value;
+        begin
+            digit = (value <= 9) ? (8'd48 + value) : "-";
+        end
+    endfunction
+
+    function [7:0] note_letter;
+        input [3:0] idx;
+        begin
+            case (idx)
+                0,1: note_letter = "C";
+                2,3: note_letter = "D";
+                4: note_letter = "E";
+                5,6: note_letter = "F";
+                7,8: note_letter = "G";
+                9,10: note_letter = "A";
+                11: note_letter = "B";
+                default: note_letter = "-";
+            endcase
+        end
+    endfunction
+
+    function sharp_note;
+        input [3:0] idx;
+        begin
+            sharp_note = (idx == 1 || idx == 3 || idx == 6 ||
+                          idx == 8 || idx == 10);
+        end
+    endfunction
+
+    function [3:0] white_note_index;
+        input [2:0] idx;
+        begin
+            case (idx)
+                0: white_note_index = 0;
+                1: white_note_index = 2;
+                2: white_note_index = 4;
+                3: white_note_index = 5;
+                4: white_note_index = 7;
+                5: white_note_index = 9;
+                default: white_note_index = 11;
+            endcase
+        end
+    endfunction
+
+    function [7:0] white_letter;
+        input [2:0] idx;
+        begin
+            case (idx)
+                0: white_letter = "C";
+                1: white_letter = "D";
+                2: white_letter = "E";
+                3: white_letter = "F";
+                4: white_letter = "G";
+                5: white_letter = "A";
+                default: white_letter = "B";
+            endcase
+        end
+    endfunction
+
+    // A tiny 12x12 monochrome icon ROM for each drum.
+    // 0=bass drum, 1=snare drum, 2=hi-hat on stand.
+    function [11:0] drum_icon;
+        input [1:0] kind;
+        input [3:0] row;
+        begin
+            drum_icon = 12'b0;
+            case (kind)
+                2'd0: case (row)
+                    0: drum_icon=12'b000011110000;
+                    1: drum_icon=12'b001100001100;
+                    2: drum_icon=12'b010000000010;
+                    3: drum_icon=12'b100000000001;
+                    4: drum_icon=12'b100001100001;
+                    5: drum_icon=12'b100010010001;
+                    6: drum_icon=12'b100010010001;
+                    7: drum_icon=12'b100001100001;
+                    8: drum_icon=12'b100000000001;
+                    9: drum_icon=12'b010000000010;
+                    10:drum_icon=12'b001100001100;
+                    11:drum_icon=12'b000011110000;
+                    default: drum_icon=0;
+                endcase
+                2'd1: case (row)
+                    0: drum_icon=12'b001111111100;
+                    1: drum_icon=12'b010000000010;
+                    2: drum_icon=12'b111111111111;
+                    3: drum_icon=12'b110000000011;
+                    4: drum_icon=12'b011111111110;
+                    5: drum_icon=12'b001000000100;
+                    6: drum_icon=12'b001000000100;
+                    7: drum_icon=12'b000111111000;
+                    8: drum_icon=12'b000001100000;
+                    9: drum_icon=12'b000001100000;
+                    10:drum_icon=12'b000010010000;
+                    11:drum_icon=12'b000100001000;
+                    default: drum_icon=0;
+                endcase
+                2'd2: case (row)
+                    0: drum_icon=12'b000001100000;
+                    1: drum_icon=12'b001111111100;
+                    2: drum_icon=12'b111111111111;
+                    3: drum_icon=12'b000011110000;
+                    4: drum_icon=12'b000001100000;
+                    5: drum_icon=12'b000001100000;
+                    6: drum_icon=12'b000001100000;
+                    7: drum_icon=12'b000001100000;
+                    8: drum_icon=12'b000001100000;
+                    9: drum_icon=12'b000001100000;
+                    10:drum_icon=12'b000111111000;
+                    11:drum_icon=12'b001000000100;
+                    default: drum_icon=0;
+                endcase
+                default: drum_icon=0;
+            endcase
+        end
+    endfunction
+
+    integer i;
+    integer bpm;
+    integer zone, char_pos, glyph_x, glyph_y;
+    integer row_top, row_type, cell_x;
+    integer white_idx, white_x;
+    integer sharp_x;
+    reg text_active;
+    reg [7:0] active_char;
+    reg [2:0] text_colour;
+    reg [4:0] glyph_bits;
+    reg [11:0] icon_bits;
+    reg [15:0] row_pattern;
+    reg [2:0] row_colour;
+    reg [3:0] cell_step;
+    reg cell_found;
+    reg black_found;
+    reg [3:0] black_note;
 
     always @(*) begin
+        // Default assignments in every combinational path prevent latches.
         colour = 3'b000;
-        selected_step = 4'd0;
-        inside_step = 1'b0;
-        inside_key = 1'b0;
-        selected_key = 4'd0;
-        selected_pattern = 16'b0;
-        track_colour = 3'b000;
-        row_top = 7'd0;
-        row_bottom = 7'd0;
-        in_row = 1'b0;
+        bpm = 60 + (frame_tempo * 8);
+        zone = -1; char_pos = 0; glyph_x = 0; glyph_y = 0;
+        text_active = 0; active_char = " "; text_colour = 3'b111;
+        glyph_bits = 0; icon_bits = 0;
+        row_top = 0; row_type = 0; cell_x = 0;
+        row_pattern = 0; row_colour = 3'b111;
+        cell_step = 0; cell_found = 0;
+        white_idx = 0; white_x = 0;
+        sharp_x = 0; black_note = 0; black_found = 0;
 
-        // Three status bars at the top.
-        if (draw_y < 7'd9) begin
-            if (draw_x < 8'd55)
-                colour = frame_running ? 3'b010 : 3'b100;
-            else if (draw_x >= 8'd62 && draw_x < 8'd115)
-                colour = frame_recording ? 3'b100 : 3'b001;
-            else if (draw_x >= 8'd123 &&
-                     draw_x < (8'd125 + {3'b000, frame_tempo, 1'b0}))
-                colour = 3'b101;
+        // Section dividers.
+        if (draw_y == 7'd10 || draw_y == 7'd22 ||
+            draw_y == 7'd82 || draw_y == 7'd89)
+            colour = 3'b001;
+
+        // 16-cell drum grid. Each step is 6px wide + 1px gap.
+        // Three rows at y 33, 50, 67.
+        if (draw_y >= 7'd33 && draw_y <= 7'd45) begin
+            row_top=33; row_type=0; row_colour=3'b100;
+            row_pattern=frame_kick;
+        end else if (draw_y >= 7'd50 && draw_y <= 7'd62) begin
+            row_top=50; row_type=1; row_colour=3'b101;
+            row_pattern=frame_snare;
+        end else if (draw_y >= 7'd67 && draw_y <= 7'd79) begin
+            row_top=67; row_type=2; row_colour=3'b011;
+            row_pattern=frame_hihat;
         end
 
-        if (draw_y >= 7'd16 && draw_y <= 7'd34) begin
-            in_row = 1'b1;
-            row_top = 7'd16; row_bottom = 7'd34;
-            selected_pattern = frame_kick;
-            track_colour = 3'b100;
-        end else if (draw_y >= 7'd41 && draw_y <= 7'd59) begin
-            in_row = 1'b1;
-            row_top = 7'd41; row_bottom = 7'd59;
-            selected_pattern = frame_snare;
-            track_colour = 3'b101;
-        end else if (draw_y >= 7'd66 && draw_y <= 7'd84) begin
-            in_row = 1'b1;
-            row_top = 7'd66; row_bottom = 7'd84;
-            selected_pattern = frame_hihat;
-            track_colour = 3'b011;
-        end
-
-        if (in_row) begin
-            if (draw_x < 8'd5)
-                colour = track_colour;
-            for (col = 0; col < 16; col = col + 1) begin
-                // Each cell: 8 pixels wide + 1 pixel spacing.
-                if (draw_x >= (8 + col * 9) &&
-                    draw_x < (16 + col * 9)) begin
-                    inside_step = 1'b1;
-                    selected_step = col[3:0];
+        if (row_top != 0) begin
+            if (draw_x >= 8'd2 && draw_x < 8'd14 &&
+                draw_y >= (row_top+1)) begin
+                icon_bits = drum_icon(row_type[1:0], draw_y-row_top-1);
+                if (icon_bits[11-(draw_x-2)])
+                    colour = row_colour;
+            end
+            for (i=0; i<16; i=i+1) begin
+                if (draw_x >= (47+i*7) && draw_x < (53+i*7)) begin
+                    cell_found = 1;
+                    cell_step = i[3:0];
+                    cell_x = draw_x-(47+i*7);
                 end
             end
-            if (inside_step) begin
-                if (frame_running && selected_step == frame_step &&
-                    (draw_y == row_top || draw_y == row_bottom))
-                    colour = 3'b110; // Yellow playhead border.
-                else if (selected_pattern[selected_step])
-                    colour = track_colour; // Hit stored.
-                else if (frame_running && selected_step == frame_step)
-                    colour = 3'b110; // Yellow current empty step.
+            if (cell_found) begin
+                // Muted tracks are dimmed but their stored hits remain visible.
+                if (row_pattern[cell_step])
+                    colour = frame_mute[row_type] ? 3'b001 : row_colour;
                 else
-                    colour = 3'b001; // Blue empty cell.
-            end
-        end
-
-        if (draw_y >= 7'd97 && draw_y <= 7'd116) begin
-            for (col = 0; col < 12; col = col + 1) begin
-                if (draw_x >= (8 + col * 12) &&
-                    draw_x < (18 + col * 12)) begin
-                    inside_key = 1'b1;
-                    selected_key = col[3:0];
-                end
-            end
-            if (inside_key) begin
-                if (frame_keys[selected_key])
-                    colour = 3'b010;
-                else if (is_sharp(selected_key))
-                    colour = 3'b011;
-                else
+                    colour = 3'b001;
+                // Outer YELLOW frame identifies the moving playhead.
+                if (frame_running && frame_step == cell_step &&
+                    (draw_y == row_top || draw_y == row_top+12))
+                    colour = 3'b110;
+                // Inner WHITE frame identifies the editor's selected cell.
+                if (frame_edit && frame_edit_step == cell_step &&
+                    frame_edit_track == row_type &&
+                    (cell_x==0 || cell_x==5 ||
+                     draw_y==row_top+1 || draw_y==row_top+11))
                     colour = 3'b111;
             end
+        end
+
+        // Full piano octave at the bottom: seven white keys with black-key
+        // overlays at C#, D#, F#, G#, A#. Both key types turn green if held.
+        if (draw_y >= 7'd91 && draw_y <= 7'd118 &&
+            draw_x >= 8'd10 && draw_x < 8'd150) begin
+            white_idx = (draw_x-10)/20;
+            white_x = (draw_x-10)%20;
+            colour = (white_x == 19) ? 3'b000 :
+                     (frame_keys[white_note_index(white_idx[2:0])] ?
+                     3'b010 : 3'b111);
+        end
+
+        if (draw_y >= 7'd91 && draw_y <= 7'd105) begin
+            if (draw_x >= 25 && draw_x < 35) begin
+                black_found=1; black_note=1;
+            end else if (draw_x >= 45 && draw_x < 55) begin
+                black_found=1; black_note=3;
+            end else if (draw_x >= 85 && draw_x < 95) begin
+                black_found=1; black_note=6;
+            end else if (draw_x >= 105 && draw_x < 115) begin
+                black_found=1; black_note=8;
+            end else if (draw_x >= 125 && draw_x < 135) begin
+                black_found=1; black_note=10;
+            end
+            if (black_found)
+                colour = frame_keys[black_note] ? 3'b010 : 3'b000;
+        end
+
+        // 5x7 bitmap text overlay. 6px character cells include 1px spacing.
+        if (draw_y >= 1 && draw_y <= 7) begin
+            glyph_y = draw_y-1;
+            if (draw_x >= 2 && draw_x < 38) begin
+                zone=0; char_pos=(draw_x-2)/6; glyph_x=(draw_x-2)%6;
+            end else if (draw_x >= 49 && draw_x < 73) begin
+                zone=1; char_pos=(draw_x-49)/6; glyph_x=(draw_x-49)%6;
+                text_colour=frame_edit ? 3'b011 :
+                            (frame_running ? 3'b010 : 3'b110);
+            end else if (draw_x >= 98 && draw_x < 116) begin
+                zone=2; char_pos=(draw_x-98)/6; glyph_x=(draw_x-98)%6;
+            end else if (draw_x >= 122 && draw_x < 140) begin
+                zone=3; char_pos=(draw_x-122)/6; glyph_x=(draw_x-122)%6;
+                text_colour=3'b011;
+            end
+        end else if (draw_y >= 13 && draw_y <= 19) begin
+            glyph_y = draw_y-13;
+            if (draw_x >= 2 && draw_x < 20) begin
+                zone=4; char_pos=(draw_x-2)/6; glyph_x=(draw_x-2)%6;
+            end else if (draw_x >= 26 && draw_x < 44) begin
+                zone=5; char_pos=(draw_x-26)/6; glyph_x=(draw_x-26)%6;
+                text_colour=frame_recording ? 3'b100 : 3'b011;
+            end else if (draw_x >= 53 && draw_x < 65) begin
+                zone=6; char_pos=(draw_x-53)/6; glyph_x=(draw_x-53)%6;
+            end else if (draw_x >= 70 && draw_x < 88) begin
+                zone=7; char_pos=(draw_x-70)/6; glyph_x=(draw_x-70)%6;
+                text_colour=frame_mute[char_pos] ? 3'b100 : 3'b010;
+            end else if (draw_x >= 96 && draw_x < 120) begin
+                zone=8; char_pos=(draw_x-96)/6; glyph_x=(draw_x-96)%6;
+            end else if (draw_x >= 130 && draw_x < 148) begin
+                zone=9; char_pos=(draw_x-130)/6; glyph_x=(draw_x-130)%6;
+                text_colour=frame_note_valid ? 3'b010 : 3'b011;
+            end
+        end else if (draw_y >= 24 && draw_y <= 30) begin
+            glyph_y = draw_y-24;
+            if (draw_x >= 47 && draw_x < 59) begin
+                zone=14; char_pos=(draw_x-47)/6; glyph_x=(draw_x-47)%6;
+            end else if (draw_x >= 75 && draw_x < 87) begin
+                zone=15; char_pos=(draw_x-75)/6; glyph_x=(draw_x-75)%6;
+            end else if (draw_x >= 103 && draw_x < 115) begin
+                zone=16; char_pos=(draw_x-103)/6; glyph_x=(draw_x-103)%6;
+            end else if (draw_x >= 131 && draw_x < 143) begin
+                zone=17; char_pos=(draw_x-131)/6; glyph_x=(draw_x-131)%6;
+            end
+        end else if (draw_y >= 36 && draw_y <= 42 &&
+                     draw_x >= 16 && draw_x < 40) begin
+            glyph_y=draw_y-36;
+            zone=10; char_pos=(draw_x-16)/6; glyph_x=(draw_x-16)%6;
+        end else if (draw_y >= 53 && draw_y <= 59 &&
+                     draw_x >= 16 && draw_x < 46) begin
+            glyph_y=draw_y-53;
+            zone=11; char_pos=(draw_x-16)/6; glyph_x=(draw_x-16)%6;
+        end else if (draw_y >= 70 && draw_y <= 76 &&
+                     draw_x >= 16 && draw_x < 34) begin
+            glyph_y=draw_y-70;
+            zone=12; char_pos=(draw_x-16)/6; glyph_x=(draw_x-16)%6;
+        end else if (draw_y >= 82 && draw_y <= 88 &&
+                     draw_x >= 2 && draw_x < 32) begin
+            glyph_y=draw_y-82;
+            zone=13; char_pos=(draw_x-2)/6; glyph_x=(draw_x-2)%6;
+        end else if (draw_y >= 111 && draw_y <= 117 &&
+                     draw_x >= 10 && draw_x < 150) begin
+            glyph_y=draw_y-111;
+            white_idx=(draw_x-10)/20;
+            white_x=(draw_x-10)%20;
+            if (white_x >= 7 && white_x < 12) begin
+                zone=18;
+                char_pos=white_idx;
+                glyph_x=white_x-7;
+                text_colour=3'b000;
+            end
+        end
+
+        // Text character selection.
+        case (zone)
+            4'd0: begin
+                case (char_pos)
+                    0: active_char = "L";
+                    1: active_char = "O";
+                    2: active_char = "O";
+                    3: active_char = "P";
+                    4: active_char = "E";
+                    5: active_char = "R";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd2: begin
+                case (char_pos)
+                    0: active_char = "B";
+                    1: active_char = "P";
+                    2: active_char = "M";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd4: begin
+                case (char_pos)
+                    0: active_char = "R";
+                    1: active_char = "E";
+                    2: active_char = "C";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd6: begin
+                case (char_pos)
+                    0: active_char = "M";
+                    1: active_char = ":";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd7: begin
+                case (char_pos)
+                    0: active_char = "K";
+                    1: active_char = "S";
+                    2: active_char = "H";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd8: begin
+                case (char_pos)
+                    0: active_char = "N";
+                    1: active_char = "O";
+                    2: active_char = "T";
+                    3: active_char = "E";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd10: begin
+                case (char_pos)
+                    0: active_char = "K";
+                    1: active_char = "I";
+                    2: active_char = "C";
+                    3: active_char = "K";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd11: begin
+                case (char_pos)
+                    0: active_char = "S";
+                    1: active_char = "N";
+                    2: active_char = "A";
+                    3: active_char = "R";
+                    4: active_char = "E";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd12: begin
+                case (char_pos)
+                    0: active_char = "H";
+                    1: active_char = "A";
+                    2: active_char = "T";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd13: begin
+                case (char_pos)
+                    0: active_char = "P";
+                    1: active_char = "I";
+                    2: active_char = "A";
+                    3: active_char = "N";
+                    4: active_char = "O";
+                    default: active_char = " ";
+                endcase
+            end
+            4'd1: begin
+                if (frame_edit) begin
+                    case (char_pos)
+                        0:active_char="E"; 1:active_char="D";
+                        2:active_char="I"; 3:active_char="T";
+                        default:active_char=" ";
+                    endcase
+                end else if (frame_running) begin
+                    case (char_pos)
+                        0:active_char="P"; 1:active_char="L";
+                        2:active_char="A"; 3:active_char="Y";
+                        default:active_char=" ";
+                    endcase
+                end else begin
+                    case (char_pos)
+                        0:active_char="S"; 1:active_char="T";
+                        2:active_char="O"; 3:active_char="P";
+                        default:active_char=" ";
+                    endcase
+                end
+            end
+            4'd3: case (char_pos)
+                0: active_char=digit(bpm / 100);
+                1: active_char=digit((bpm / 10) % 10);
+                2: active_char=digit(bpm % 10);
+                default:active_char=" ";
+            endcase
+            4'd5: begin
+                if (frame_recording) begin
+                    case (char_pos)
+                        0:active_char="O"; 1:active_char="N";
+                        default:active_char=" ";
+                    endcase
+                end else begin
+                    case (char_pos)
+                        0:active_char="O"; 1:active_char="F";
+                        2:active_char="F"; default:active_char=" ";
+                    endcase
+                end
+            end
+            4'd9: begin
+                if (!frame_note_valid) begin
+                    active_char="-";
+                end else case (char_pos)
+                    0: active_char=note_letter(frame_note);
+                    1: active_char=sharp_note(frame_note) ? "#" : " ";
+                    2: active_char=digit({2'b00,frame_octave}+4'd3);
+                    default:active_char=" ";
+                endcase
+            end
+            4'd14: active_char=(char_pos==0) ? "0" : "1";
+            4'd15: active_char=(char_pos==0) ? "0" : "5";
+            4'd16: active_char=(char_pos==0) ? "0" : "9";
+            4'd17: active_char=(char_pos==0) ? "1" : "3";
+            4'd18: active_char=white_letter(char_pos[2:0]);
+            default: begin end
+        endcase
+
+        if (zone >= 0 && glyph_x < 5 && glyph_y < 7) begin
+            glyph_bits = font_row(active_char,glyph_y[2:0]);
+            if (glyph_bits[4-glyph_x])
+                colour = text_colour;
         end
     end
 endmodule
