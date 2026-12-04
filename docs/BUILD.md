@@ -31,7 +31,7 @@ Place authorized copies under `course_ip/` as referenced by `digital_instrument_
 6. In **Tools → Programmer**, load the latest `output_files/digital_instrument_looper.sof`, program at 100%, then press/release KEY0.
 7. Connect the PS/2 keyboard, VGA monitor and speaker/headphones to the board.
 
-The Milestone 2 board functionality was previously demonstrated. The final revision with text/graphics and step editing **has not yet been verified through a new Quartus compile or physical board test**.
+The Milestone 2 build and the subsequent final revision (with VGA text/graphics, direct editing, presets and mute controls) were demonstrated working on the DE1-SoC by the project team in December 2026. This guide remains reproducible setup documentation; local Quartus build artifacts are intentionally not version-controlled.
 
 ## Controls
 
