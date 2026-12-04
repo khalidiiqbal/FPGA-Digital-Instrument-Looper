@@ -14,7 +14,7 @@
 - Automatic drum repetition with live PS/2 synth playing over it.
 - VGA grid with basic sequence indicators.
 
-## Final-project RTL — Implemented, awaiting board verification
+## Final project — Implemented and demonstrated on hardware
 
 - Keyboard-driven **EDIT** mode (F1).
 - Arrow-key navigation of drum lanes and sixteen beats.
@@ -26,4 +26,4 @@
 - True piano-shaped white and black key overlay, green on active notes.
 - Different colors/outlines for edit cursor and moving playback step.
 
-See [BUILD.md](BUILD.md) for control mappings and [FINAL_SCOPE.md](FINAL_SCOPE.md) for remaining validation.
+The project team demonstrated the integrated final version on the DE1-SoC, including the upgraded VGA display, editable drum patterns, presets and live synth. The source and automated simulation tests are committed on `main`. See [BUILD.md](BUILD.md) for controls and setup and [FINAL_SCOPE.md](FINAL_SCOPE.md) for final scope and the team-reported validation checklist.
