@@ -6,7 +6,7 @@
 
 A real-time musical instrument built entirely with FPGA logic: a keyboard-driven DDS synth, custom kick/snare/hi-hat sounds, 16-step drum looping, live pattern recording, **direct step editing**, presets, per-track muting, and a compact pixel-art VGA interface.
 
-> **Hardware verification:** The Milestone 2 synth + drum recording/looping prototype was demonstrated working on the DE1-SoC. The **final VGA and step-editor update** has been committed but must still be compiled in Quartus and tested on the board; do not treat the upgraded design as hardware-verified yet.
+> **Final status (December 2026):** The final integrated design was demonstrated operating on the DE1-SoC, including the revised VGA, step editor, drum presets, and live synthesizer. Hardware operation is reported by the project team; the repository also contains the complete RTL, Quartus setup, and automated simulation tests. Quartus-generated output files and third-party course IP are intentionally excluded.
 
 ## Features
 
@@ -15,11 +15,11 @@ A real-time musical instrument built entirely with FPGA logic: a keyboard-driven
 | 12-note PS/2 keyboard synthesizer (square/triangle DDS and octave selection) | Board-tested in MS2 |
 | Live kick, snare and hi-hat synthesis and audio mixing | Board-tested in MS2 |
 | 16-step drum sequencer, 60–180 BPM, event recording and automatic looping | Board-tested in MS2 |
-| Direct 3×16 beat editor (F1, arrow keys, Space) | **Implemented in final RTL; awaiting board validation** |
-| Three presets: EMPTY, ROCK, DANCE (F5) | **Implemented in final RTL; awaiting board validation** |
-| Independent drum playback muting (F2, F3, F4) | **Implemented in final RTL; awaiting board validation** |
-| VGA text: EDIT / PLAY / STOP, REC ON/OFF, BPM, NOTE name | **Implemented in final RTL; awaiting board validation** |
-| 12×12 pixel-art drum icons and full piano keyboard (7 white + 5 black) | **Implemented in final RTL; awaiting board validation** |
+| Direct 3×16 beat editor (F1, arrow keys, Space) | **Implemented and board-demonstrated** |
+| Three presets: EMPTY, ROCK, DANCE (F5) | **Implemented and board-demonstrated** |
+| Independent drum playback muting (F2, F3, F4) | **Implemented and board-demonstrated** |
+| VGA text: EDIT / PLAY / STOP, REC ON/OFF, BPM, NOTE name | **Implemented and board-demonstrated** |
+| 12×12 pixel-art drum icons and full piano keyboard (7 white + 5 black) | **Implemented and board-demonstrated** |
 
 ## Keyboard and board controls
 
@@ -117,7 +117,7 @@ The original Milestone 1 modules are retained as references.
 
 Follow [docs/BUILD.md](docs/BUILD.md) for configuration, external IP dependencies, the `digital_instrument_ms2_top` entity, simulation commands and programming.
 
-The custom RTL is covered by unit testbenches, including controls, pattern editing, presets, drum playback and VGA pixels. **Quartus compilation and FPGA hardware testing remain required for the final revision.**
+The custom RTL is covered by unit testbenches, including controls, pattern editing, presets, drum playback and VGA pixels. **The final revision was subsequently demonstrated on the FPGA board.** The automated RTL tests also run in GitHub Actions. Generated Quartus reports and programming files are not distributed.
 
 ### External University of Toronto IP
 
